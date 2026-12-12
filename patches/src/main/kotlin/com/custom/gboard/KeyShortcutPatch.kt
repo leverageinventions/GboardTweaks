@@ -41,13 +41,56 @@ private const val RUNTIME_CLASS_DESC =
 private const val CUSTOM_SETTINGS_HELPER_DESC =
     "Lcom/custom/gboard/extension/CustomSettingsHelper;"
 
+/**
+ * Version-specific Gboard resource IDs (1 popup layout attribute + 6 core editing drawable icons).
+ * When upgrading to a newer Gboard release whose resource IDs shift, add a new entry here.
+ */
+private data class ResourceIdProfile(
+    val versionLabel: String,
+    val popupLayoutAttrId: Int,
+    val iconSelectAll: Int,
+    val iconCopy: Int,
+    val iconCut: Int,
+    val iconPaste: Int,
+    val iconUndo: Int,
+    val iconRedo: Int,
+)
+
+private val RESOURCE_PROFILES_BY_SOFT_KEY_CTOR_ARITY: Map<Int, ResourceIdProfile> = mapOf(
+    10 to ResourceIdProfile(
+        versionLabel = "18.5.4",
+        popupLayoutAttrId = 0x7f040271,
+        iconSelectAll = 0x7f0804c1,
+        iconCopy = 0x7f08042b,
+        iconCut = 0x7f08042c,
+        iconPaste = 0x7f08042e,
+        iconUndo = 0x7f0804fd,
+        iconRedo = 0x7f0804bd,
+    ),
+    20 to ResourceIdProfile(
+        versionLabel = "18.8.3",
+        popupLayoutAttrId = 0x7f04026f,
+        iconSelectAll = 0x7f0804c6,
+        iconCopy = 0x7f080435,
+        iconCut = 0x7f080436,
+        iconPaste = 0x7f080438,
+        iconUndo = 0x7f0804fe,
+        iconRedo = 0x7f0804c2,
+    ),
+)
+
 private data class ResolvedBindings(
     val softKeyBindMethodName: String,
     val softKeyMetadataFieldName: String,
+    val softKeyCtorParamTypes: List<String>,
+    val softKeyCtorParamFields: List<String>,
+    val softKeyActionsParamIndex: Int,
+    val immutableListDesc: String,
+    val immutableListCopyOfMethodName: String,
     val actionTypeDesc: String,
     val exactActionLookupMethodName: String,
+    val actionTypeFieldName: String,
     val actionEntriesFieldName: String,
-    val actionPopupLayoutFieldName: String,
     val popupLabelsFieldName: String,
     val popupIconsFieldName: String,
     val actionEntryDesc: String,
@@ -71,6 +114,7 @@ private data class ResolvedBindings(
     val pointerOwnerMethodName: String,
     val scheduleLongPressMethodName: String,
     val longPressFutureFieldName: String,
+    val resources: ResourceIdProfile,
 ) {
     fun toConfigString(): String = listOf(
         "actionTypeClass" to actionTypeDesc.toJavaClassName(),
@@ -79,10 +123,15 @@ private data class ResolvedBindings(
         "actionBuilderClass" to actionBuilderDesc.toJavaClassName(),
         "eventClass" to eventDesc.toJavaClassName(),
         "pointerTrackerClass" to pointerTrackerDesc.toJavaClassName(),
+        "immutableListClass" to immutableListDesc.toJavaClassName(),
+        "immutableListCopyOfMethod" to immutableListCopyOfMethodName,
         "softKeyMetadataField" to softKeyMetadataFieldName,
+        "softKeyCtorParamTypes" to softKeyCtorParamTypes.joinToString(",") { it.toJavaTypeName() },
+        "softKeyCtorParamFields" to softKeyCtorParamFields.joinToString(","),
+        "softKeyActionsParamIndex" to softKeyActionsParamIndex.toString(),
         "exactActionLookupMethod" to exactActionLookupMethodName,
+        "actionTypeField" to actionTypeFieldName,
         "actionEntriesField" to actionEntriesFieldName,
-        "actionPopupLayoutField" to actionPopupLayoutFieldName,
         "popupLabelsField" to popupLabelsFieldName,
         "popupIconsField" to popupIconsFieldName,
         "entryKeycodeField" to entryKeycodeFieldName,
@@ -98,11 +147,34 @@ private data class ResolvedBindings(
         "eventEntriesField" to eventEntriesFieldName,
         "scheduleLongPressMethod" to scheduleLongPressMethodName,
         "longPressFutureField" to longPressFutureFieldName,
+        "popupLayoutAttrId" to resources.popupLayoutAttrId.toString(),
+        "iconSelectAll" to resources.iconSelectAll.toString(),
+        "iconCopy" to resources.iconCopy.toString(),
+        "iconCut" to resources.iconCut.toString(),
+        "iconPaste" to resources.iconPaste.toString(),
+        "iconUndo" to resources.iconUndo.toString(),
+        "iconRedo" to resources.iconRedo.toString(),
     ).joinToString("|") { (key, value) -> "$key=$value" }
 }
 
 private fun String.toJavaClassName(): String =
     removePrefix("L").removeSuffix(";").replace('/', '.')
+
+private fun String.toJavaTypeName(): String = when (this) {
+    "Z" -> "boolean"
+    "B" -> "byte"
+    "C" -> "char"
+    "S" -> "short"
+    "I" -> "int"
+    "J" -> "long"
+    "F" -> "float"
+    "D" -> "double"
+    else -> if (startsWith("[")) {
+        replace('/', '.')
+    } else {
+        toJavaClassName()
+    }
+}
 
 private fun String.escapeSmali(): String = buildString(length) {
     for (ch in this@escapeSmali) {
@@ -235,11 +307,12 @@ private fun Method.hasNullParamReturnFalseEntry(): Boolean {
 
 /**
  * Traces which instance field on [Method.definingClass] receives parameter [paramSlotIndex]
- * (0-based excluding `this`).
+ * (0-based excluding `this`), matching the parameter's exact DEX type.
  */
 private fun Method.traceParameterToInstanceField(paramSlotIndex: Int): String? {
     val impl = implementation ?: return null
     val types = paramTypeStrings()
+    val expectedType = types.getOrNull(paramSlotIndex) ?: return null
     val paramWords = 1 + types.sumOf { if (it == "J" || it == "D") 2 else 1 }
     val p0 = impl.registerCount - paramWords
     val priorWords = types.take(paramSlotIndex).sumOf { if (it == "J" || it == "D") 2 else 1 }
@@ -249,6 +322,7 @@ private fun Method.traceParameterToInstanceField(paramSlotIndex: Int): String? {
     for (instruction in impl.instructions) {
         when (instruction.opcode) {
             Opcode.MOVE, Opcode.MOVE_FROM16, Opcode.MOVE_16,
+            Opcode.MOVE_WIDE, Opcode.MOVE_WIDE_FROM16, Opcode.MOVE_WIDE_16,
             Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16,
             -> {
                 val two = instruction as? TwoRegisterInstruction ?: continue
@@ -258,13 +332,16 @@ private fun Method.traceParameterToInstanceField(paramSlotIndex: Int): String? {
                     trackedRegs.remove(two.registerA)
                 }
             }
-            Opcode.IPUT, Opcode.IPUT_OBJECT, Opcode.IPUT_BOOLEAN,
+            Opcode.IPUT, Opcode.IPUT_WIDE, Opcode.IPUT_OBJECT, Opcode.IPUT_BOOLEAN,
             Opcode.IPUT_BYTE, Opcode.IPUT_CHAR, Opcode.IPUT_SHORT,
             -> {
                 val two = instruction as? TwoRegisterInstruction ?: continue
                 val fieldRef = (instruction as? ReferenceInstruction)?.reference as? FieldReference
                     ?: continue
-                if (fieldRef.definingClass == definingClass && two.registerA in trackedRegs) {
+                if (fieldRef.definingClass == definingClass &&
+                    fieldRef.type == expectedType &&
+                    two.registerA in trackedRegs
+                ) {
                     return fieldRef.name
                 }
             }
@@ -361,9 +438,10 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
         ?: actionEntryClass.instanceFields().singleOrNull { it.type == "Ljava/lang/Object;" }?.name
         ?: error("KeyShortcut: could not resolve ActionEntry payload field")
 
-    // 4. ActionDef fields (actionEntries, popupLayout, popupLabels, popupIcons).
-    val actionDefPrimaryCtor = actionDefClass.methods.firstOrNull { ctor ->
+    // 4. ActionDef primary constructor (exact 14-arg shape with flexible fallback) and fields.
+    val actionDefExactCtor = actionDefClass.methods.firstOrNull { ctor ->
         ctor.name == "<init>" &&
+            !ctor.isSyntheticOrBridge() &&
             ctor.parameterTypes.size == 14 &&
             ctor.parameterTypes[0].toString() == actionTypeDesc &&
             ctor.parameterTypes[2].toString() == "Z" &&
@@ -379,12 +457,46 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
             ctor.parameterTypes[12].toString() == "[I" &&
             ctor.parameterTypes[13].toString() == "Z"
     }
+    val actionDefPrimaryCtor = actionDefExactCtor
+        ?: actionDefClass.methods
+            .filter { ctor ->
+                ctor.name == "<init>" &&
+                    !ctor.isSyntheticOrBridge() &&
+                    ctor.parameterTypes.size >= 8 &&
+                    ctor.parameterTypes[0].toString() == actionTypeDesc &&
+                    ctor.paramTypeStrings().contains("[I")
+            }
+            .maxByOrNull { it.parameterTypes.size }
+        ?: error("KeyShortcut: could not resolve ActionDef primary constructor")
 
-    val popupIconsFieldName = actionDefPrimaryCtor?.traceParameterToInstanceField(12)
+    val actionDefParamTypes = actionDefPrimaryCtor.paramTypeStrings()
+    val immutableListDesc = actionDefParamTypes.getOrNull(1)?.takeIf {
+        it.startsWith("L") && it != "Ljava/lang/String;" && actionDefParamTypes.count { t -> t == it } >= 2
+    } ?: actionDefParamTypes
+        .filter { it.startsWith("L") && it != actionTypeDesc && it != "Ljava/lang/String;" }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .firstOrNull { it.value >= 2 }
+        ?.key
+        ?: error("KeyShortcut: could not resolve ImmutableList type from ActionDef")
+
+    val listParamIndices = actionDefParamTypes.withIndex()
+        .filter { it.value == immutableListDesc }
+        .map { it.index }
+    val intArrayParamIndex = actionDefParamTypes.indexOfFirst { it == "[I" }
+
+    val actionTypeFieldName = actionDefPrimaryCtor.traceParameterToInstanceField(0)
+        ?: actionDefClass.instanceFields().singleOrNull { it.type == actionTypeDesc }?.name
+        ?: error("KeyShortcut: could not resolve ActionDef actionType field")
+
+    val popupIconsFieldName = intArrayParamIndex.takeIf { it >= 0 }
+        ?.let { actionDefPrimaryCtor.traceParameterToInstanceField(it) }
         ?: actionDefClass.instanceFields().singleOrNull { it.type == "[I" }?.name
         ?: error("KeyShortcut: could not resolve ActionDef popupIcons field")
 
-    val actionEntriesFieldName = actionDefPrimaryCtor?.traceParameterToInstanceField(1)
+    val actionEntriesFieldName = listParamIndices.firstOrNull()
+        ?.let { actionDefPrimaryCtor.traceParameterToInstanceField(it) }
         ?: actionDefClass.methods
             .firstOrNull { !it.isStatic() && it.parameterTypes.isEmpty() && it.returnType == actionEntryDesc }
             ?.referencedFields(Opcode.IGET_OBJECT)
@@ -392,13 +504,70 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
             ?.name
         ?: error("KeyShortcut: could not resolve ActionDef actionEntries field")
 
-    val popupLabelsFieldName = actionDefPrimaryCtor?.traceParameterToInstanceField(11)
+    val popupLabelsFieldName = listParamIndices.drop(1).firstOrNull()
+        ?.let { actionDefPrimaryCtor.traceParameterToInstanceField(it) }
         ?: error("KeyShortcut: could not resolve ActionDef popupLabels field")
 
-    val actionPopupLayoutFieldName = actionDefPrimaryCtor?.traceParameterToInstanceField(4)
+    val popupLayoutParamIndex = if (actionDefExactCtor != null) {
+        4
+    } else {
+        actionDefParamTypes.indexOfFirst { it == "I" }
+    }
+    val actionPopupLayoutFieldName = popupLayoutParamIndex.takeIf { it >= 0 }
+        ?.let { actionDefPrimaryCtor.traceParameterToInstanceField(it) }
         ?: error("KeyShortcut: could not resolve ActionDef popupLayout field")
 
-    // 5. ActionBuilder class and members.
+    // 5. ImmutableList.copyOf(Collection) and SoftKeyDef primary constructor (arity-agnostic: 10, 20, or N).
+    val immutableListClass = allClasses[immutableListDesc]
+        ?: error("KeyShortcut: missing ImmutableList class ($immutableListDesc)")
+    val immutableListCopyOfMethod = immutableListClass.methods.singleOrNull { method ->
+        method.isStatic() &&
+            method.isPublic() &&
+            !method.isSyntheticOrBridge() &&
+            method.paramTypeStrings() == listOf("Ljava/util/Collection;") &&
+            method.returnType == immutableListDesc
+    } ?: error("KeyShortcut: could not uniquely resolve ImmutableList.copyOf(Collection) in $immutableListDesc")
+
+    val softKeyPrimaryCtor = softKeyDefClass.methods
+        .filter { ctor ->
+            if (ctor.name != "<init>" || ctor.isSyntheticOrBridge()) return@filter false
+            val params = ctor.paramTypeStrings()
+            params.count { it == immutableListDesc } >= 3 &&
+                params.count { it == "[I" } >= 2
+        }
+        .maxByOrNull { it.parameterTypes.size }
+        ?: error("KeyShortcut: could not resolve SoftKeyDef primary constructor")
+
+    val softKeyCtorParamTypes = softKeyPrimaryCtor.paramTypeStrings()
+    val softKeyCtorParamFields = softKeyCtorParamTypes.indices.map { index ->
+        softKeyPrimaryCtor.traceParameterToInstanceField(index)
+            ?: error(
+                "KeyShortcut: could not trace SoftKeyDef constructor parameter $index " +
+                    "(${softKeyCtorParamTypes[index]}) to an instance field",
+            )
+    }
+    check(softKeyCtorParamFields.distinct().size == softKeyCtorParamFields.size) {
+        "KeyShortcut: SoftKeyDef constructor parameter-to-field mapping produced duplicate fields: $softKeyCtorParamFields"
+    }
+
+    val lookupListFields = exactActionLookupMethod.referencedFields(Opcode.IGET_OBJECT)
+        .filter { it.definingClass == SOFT_KEY_DEF_DESC && it.type == immutableListDesc }
+        .map { it.name }
+        .toSet()
+    val softKeyActionsParamIndex = softKeyCtorParamTypes.indices.firstOrNull { index ->
+        softKeyCtorParamTypes[index] == immutableListDesc &&
+            softKeyCtorParamFields[index] in lookupListFields
+    } ?: softKeyCtorParamTypes.indexOfFirst { it == immutableListDesc }.takeIf { it >= 0 }
+        ?: error("KeyShortcut: could not identify SoftKeyDef actionDefs constructor parameter")
+
+    val resources = RESOURCE_PROFILES_BY_SOFT_KEY_CTOR_ARITY[softKeyCtorParamTypes.size]
+        ?: error(
+            "KeyShortcut: no resource ID profile configured for SoftKeyDef constructor arity " +
+                "${softKeyCtorParamTypes.size}. Add the 7 Gboard resource IDs to " +
+                "RESOURCE_PROFILES_BY_SOFT_KEY_CTOR_ARITY in KeyShortcutPatch.kt.",
+        )
+
+    // 6. ActionBuilder class and members.
     val actionEntryArrayDesc = "[$actionEntryDesc"
     val actionBuilderClass = allClasses.values.firstOrNull { cls ->
         cls.methods.any { it.name == "<init>" && it.parameterTypes.isEmpty() } &&
@@ -495,7 +664,7 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
         found
     } ?: error("KeyShortcut: could not resolve ActionBuilder popupLayout field")
 
-    // 6. Event class and InputMethodService event dispatcher method.
+    // 7. Event class and InputMethodService event dispatcher method.
     val eventClass = allClasses.values.singleOrNull { cls ->
         !AccessFlags.INTERFACE.isSet(cls.accessFlags) &&
             cls.instanceFields().any { it.type == actionTypeDesc } &&
@@ -543,7 +712,7 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
     val (imsClass, inputEventMethod) = imsMatches.singleOrNull()
         ?: error("KeyShortcut: could not uniquely resolve InputMethodService event dispatcher (found: ${imsMatches.size})")
 
-    // 7. PointerTracker class, pointerOwner method, scheduleLongPress method, and future field.
+    // 8. PointerTracker class, pointerOwner method, scheduleLongPress method, and future field.
     val pointerOwnerSignature = listOf(SOFT_KEY_VIEW_DESC, "F", "F", "J", "I")
     val pointerMatches = allClasses.values.mapNotNull { cls ->
         val method = cls.methods.firstOrNull { m ->
@@ -618,10 +787,15 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
     return ResolvedBindings(
         softKeyBindMethodName = softKeyBindMethod.name,
         softKeyMetadataFieldName = softKeyMetadataField.name,
+        softKeyCtorParamTypes = softKeyCtorParamTypes,
+        softKeyCtorParamFields = softKeyCtorParamFields,
+        softKeyActionsParamIndex = softKeyActionsParamIndex,
+        immutableListDesc = immutableListDesc,
+        immutableListCopyOfMethodName = immutableListCopyOfMethod.name,
         actionTypeDesc = actionTypeDesc,
         exactActionLookupMethodName = exactActionLookupMethod.name,
+        actionTypeFieldName = actionTypeFieldName,
         actionEntriesFieldName = actionEntriesFieldName,
-        actionPopupLayoutFieldName = actionPopupLayoutFieldName,
         popupLabelsFieldName = popupLabelsFieldName,
         popupIconsFieldName = popupIconsFieldName,
         actionEntryDesc = actionEntryDesc,
@@ -645,6 +819,7 @@ private fun resolveAllBindings(allClasses: Map<String, ClassDef>): ResolvedBindi
         pointerOwnerMethodName = pointerOwnerMethod.name,
         scheduleLongPressMethodName = scheduleLongPressMethod.name,
         longPressFutureFieldName = longPressFutureFieldName,
+        resources = resources,
     )
 }
 
@@ -739,7 +914,7 @@ val keyShortcutPatch = patch(
 
         val bindings = resolveAllBindings(allClasses)
 
-        // 1. Inject all structurally resolved bindings into KeyShortcutRuntime.getBindingConfig().
+        // 1. Inject all structurally resolved bindings and resource IDs into KeyShortcutRuntime.getBindingConfig().
         val runtimeClass = mutableClassDefBy(RUNTIME_CLASS_DESC)
         val configMethod = runtimeClass.methods.firstOrNull { method ->
             method.name == "getBindingConfig" &&
