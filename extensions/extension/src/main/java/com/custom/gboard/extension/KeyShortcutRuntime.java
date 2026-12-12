@@ -12,29 +12,27 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.Future;
 
 /**
  * Standalone long-press shortcut engine for Gboard.
  *
- * <p>Replaces external long-press runtime dependencies by patching {@code SoftKeyDef} metadata
- * directly on bind, ensuring long-press timers are scheduled on keys that lack stock long-press
- * actions, and intercepting {@code LONG_PRESS} input events to dispatch all 26 A-Z editing
- * shortcuts plus dynamic 0-9 digit snippets through {@link KeyShortcutHelper}.
+ * <p>Patches {@code SoftKeyDef} metadata directly on bind, ensures long-press timers are scheduled
+ * on keys that lack stock long-press actions, and intercepts {@code LONG_PRESS} input events to
+ * dispatch all 26 A-Z editing shortcuts plus dynamic 0-9 digit snippets through
+ * {@link KeyShortcutHelper}.
  *
- * <p>All obfuscated Gboard class, field, and method names are resolved structurally at patch time
- * by {@code KeyShortcutPatch.kt} and injected into {@link #getBindingConfig()}.
+ * <p>All obfuscated Gboard class, field, method, constructor-parameter, and resource-ID bindings
+ * are resolved at patch time by {@code KeyShortcutPatch.kt} and injected into
+ * {@link #getBindingConfig()}, keeping runtime initialization minimal and version-portable.
  */
 public final class KeyShortcutRuntime {
     private static final String TAG = "KeyShortcutRuntime";
@@ -46,16 +44,13 @@ public final class KeyShortcutRuntime {
     private static final String ACTION_DEF_CLASS =
             "com.google.android.libraries.inputmethod.metadata.ActionDef";
 
-    // Theme attribute for Gboard's single-icon long-press popup layout.
-    private static final int SINGLE_ICON_POPUP_LAYOUT_ATTR_ID = 0x7f040271;
-
-    // Native Gboard drawable resource IDs for core editing icons.
-    private static final int ICON_SELECT_ALL = 0x7f0804c1;
-    private static final int ICON_COPY = 0x7f08042b;
-    private static final int ICON_CUT = 0x7f08042c;
-    private static final int ICON_PASTE = 0x7f08042e;
-    private static final int ICON_UNDO = 0x7f0804fd;
-    private static final int ICON_REDO = 0x7f0804bd;
+    private static final int ICON_NONE = 0;
+    private static final int ICON_KIND_SELECT_ALL = 1;
+    private static final int ICON_KIND_COPY = 2;
+    private static final int ICON_KIND_CUT = 3;
+    private static final int ICON_KIND_PASTE = 4;
+    private static final int ICON_KIND_UNDO = 5;
+    private static final int ICON_KIND_REDO = 6;
 
     private static final char[] SUBSCRIPT_DIGITS = {
             '₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'
@@ -66,41 +61,41 @@ public final class KeyShortcutRuntime {
     private static final ShortcutSpec[] DIGIT_SHORTCUTS = new ShortcutSpec[10];
 
     static {
-        // Icon-based core editing actions.
-        registerLetter("a", -0x2766, ICON_SELECT_ALL, null, KeyShortcutHelper.SPECIAL_SELECT_ALL);
-        registerLetter("c", -0x2767, ICON_COPY, null, KeyShortcutHelper.SPECIAL_COPY);
-        registerLetter("x", -0x2769, ICON_CUT, null, KeyShortcutHelper.SPECIAL_CUT);
-        registerLetter("v", -0x2768, ICON_PASTE, null, KeyShortcutHelper.SPECIAL_PASTE_PLAIN);
-        registerLetter("f", -0x27b5, ICON_PASTE, null, KeyShortcutHelper.SPECIAL_PASTE_FORMATTED);
-        registerLetter("z", -0x273d, ICON_UNDO, null, KeyShortcutHelper.SPECIAL_UNDO);
-        registerLetter("y", -0x27a3, ICON_REDO, null, KeyShortcutHelper.SPECIAL_REDO);
+        // Icon-based core editing actions (actual drawable IDs injected at patch time).
+        registerLetter("a", -0x2766, ICON_KIND_SELECT_ALL, null, KeyShortcutHelper.SPECIAL_SELECT_ALL);
+        registerLetter("c", -0x2767, ICON_KIND_COPY, null, KeyShortcutHelper.SPECIAL_COPY);
+        registerLetter("x", -0x2769, ICON_KIND_CUT, null, KeyShortcutHelper.SPECIAL_CUT);
+        registerLetter("v", -0x2768, ICON_KIND_PASTE, null, KeyShortcutHelper.SPECIAL_PASTE_PLAIN);
+        registerLetter("f", -0x27b5, ICON_KIND_PASTE, null, KeyShortcutHelper.SPECIAL_PASTE_FORMATTED);
+        registerLetter("z", -0x273d, ICON_KIND_UNDO, null, KeyShortcutHelper.SPECIAL_UNDO);
+        registerLetter("y", -0x27a3, ICON_KIND_REDO, null, KeyShortcutHelper.SPECIAL_REDO);
 
         // Text-label navigation, formatting, selection, search, and Gemini actions.
-        registerLetter("h", -0x27b0, 0, "⇤", KeyShortcutHelper.SPECIAL_LINE_START);
-        registerLetter("j", -0x27b7, 0, "⇥", KeyShortcutHelper.SPECIAL_LINE_END);
-        registerLetter("b", -0x27b1, 0, "⤒", KeyShortcutHelper.SPECIAL_DOC_START);
-        registerLetter("e", -0x27b2, 0, "⤓", KeyShortcutHelper.SPECIAL_DOC_END);
-        registerLetter("t", -0x27b3, 0, "→|", KeyShortcutHelper.SPECIAL_INDENT);
-        registerLetter("r", -0x27bc, 0, "|←", KeyShortcutHelper.SPECIAL_UNINDENT);
-        registerLetter("d", -0x27b4, 0, "✕", KeyShortcutHelper.SPECIAL_CLEAR_ALL);
-        registerLetter("g", -0x27bf, 0, "✦", KeyShortcutHelper.SPECIAL_GEMINI_ACTION_1);
-        registerLetter("q", -0x27b6, 0, "✦₂", KeyShortcutHelper.SPECIAL_GEMINI_ACTION_2);
-        registerLetter("u", -0x27b8, 0, "AAA", KeyShortcutHelper.SPECIAL_CASE_UPPER);
-        registerLetter("l", -0x27b9, 0, "aaa", KeyShortcutHelper.SPECIAL_CASE_LOWER);
-        registerLetter("s", -0x27ba, 0, "Aaa", KeyShortcutHelper.SPECIAL_CASE_CAPITALIZE);
-        registerLetter("k", -0x27bb, 0, "[↔]", KeyShortcutHelper.SPECIAL_SELECT_LINE);
-        registerLetter("w", -0x27bd, 0, "[w]", KeyShortcutHelper.SPECIAL_SELECT_WORD);
-        registerLetter("i", -0x27be, 0, "//", KeyShortcutHelper.SPECIAL_TOGGLE_COMMENT);
-        registerLetter("m", -0x27c0, 0, "msg", KeyShortcutHelper.SPECIAL_CASUAL_MSG);
-        registerLetter("n", -0x27c1, 0, "Nxt", KeyShortcutHelper.SPECIAL_FIND_NEXT);
-        registerLetter("p", -0x27c2, 0, "Prv", KeyShortcutHelper.SPECIAL_FIND_PREV);
-        registerLetter("o", -0x27c3, 0, "Rep", KeyShortcutHelper.SPECIAL_REPLACE_ALL);
+        registerLetter("h", -0x27b0, ICON_NONE, "⇤", KeyShortcutHelper.SPECIAL_LINE_START);
+        registerLetter("j", -0x27b7, ICON_NONE, "⇥", KeyShortcutHelper.SPECIAL_LINE_END);
+        registerLetter("b", -0x27b1, ICON_NONE, "⤒", KeyShortcutHelper.SPECIAL_DOC_START);
+        registerLetter("e", -0x27b2, ICON_NONE, "⤓", KeyShortcutHelper.SPECIAL_DOC_END);
+        registerLetter("t", -0x27b3, ICON_NONE, "→|", KeyShortcutHelper.SPECIAL_INDENT);
+        registerLetter("r", -0x27bc, ICON_NONE, "|←", KeyShortcutHelper.SPECIAL_UNINDENT);
+        registerLetter("d", -0x27b4, ICON_NONE, "✕", KeyShortcutHelper.SPECIAL_CLEAR_ALL);
+        registerLetter("g", -0x27bf, ICON_NONE, "✦", KeyShortcutHelper.SPECIAL_GEMINI_ACTION_1);
+        registerLetter("q", -0x27b6, ICON_NONE, "✦₂", KeyShortcutHelper.SPECIAL_GEMINI_ACTION_2);
+        registerLetter("u", -0x27b8, ICON_NONE, "AAA", KeyShortcutHelper.SPECIAL_CASE_UPPER);
+        registerLetter("l", -0x27b9, ICON_NONE, "aaa", KeyShortcutHelper.SPECIAL_CASE_LOWER);
+        registerLetter("s", -0x27ba, ICON_NONE, "Aaa", KeyShortcutHelper.SPECIAL_CASE_CAPITALIZE);
+        registerLetter("k", -0x27bb, ICON_NONE, "[↔]", KeyShortcutHelper.SPECIAL_SELECT_LINE);
+        registerLetter("w", -0x27bd, ICON_NONE, "[w]", KeyShortcutHelper.SPECIAL_SELECT_WORD);
+        registerLetter("i", -0x27be, ICON_NONE, "//", KeyShortcutHelper.SPECIAL_TOGGLE_COMMENT);
+        registerLetter("m", -0x27c0, ICON_NONE, "msg", KeyShortcutHelper.SPECIAL_CASUAL_MSG);
+        registerLetter("n", -0x27c1, ICON_NONE, "Nxt", KeyShortcutHelper.SPECIAL_FIND_NEXT);
+        registerLetter("p", -0x27c2, ICON_NONE, "Prv", KeyShortcutHelper.SPECIAL_FIND_PREV);
+        registerLetter("o", -0x27c3, ICON_NONE, "Rep", KeyShortcutHelper.SPECIAL_REPLACE_ALL);
 
         // Dynamic 0-9 number key snippet actions (shown only when configured in Tweaks).
         for (int digit = 0; digit <= 9; digit++) {
             ShortcutSpec spec = new ShortcutSpec(
                     -0x27f0 - digit,
-                    0,
+                    ICON_NONE,
                     "★" + SUBSCRIPT_DIGITS[digit],
                     KeyShortcutHelper.SPECIAL_DIGIT_SNIPPET_BASE + digit,
                     digit);
@@ -118,23 +113,19 @@ public final class KeyShortcutRuntime {
     private static final Map<Object, Boolean> SKIPPED_MARKERS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    // Learned from any stock key that already has a LONG_PRESS popup layout, used as a
-    // version-resilient fallback if SINGLE_ICON_POPUP_LAYOUT_ATTR_ID ever shifts.
-    private static volatile int fallbackPopupLayoutResId = 0;
-
     private KeyShortcutRuntime() {
     }
 
     private static void registerLetter(
-            String letter, int actionCode, int iconResId, String label, int dispatchId) {
-        ShortcutSpec spec = new ShortcutSpec(actionCode, iconResId, label, dispatchId, -1);
+            String letter, int actionCode, int iconKind, String label, int dispatchId) {
+        ShortcutSpec spec = new ShortcutSpec(actionCode, iconKind, label, dispatchId, -1);
         LETTER_SHORTCUTS.put(letter, spec);
         SHORTCUT_BY_CODE.put(actionCode, spec);
     }
 
     /**
      * Populated at patch time by {@code KeyShortcutPatch.kt} with pipe-delimited
-     * {@code key=value} entries for all structurally resolved Gboard classes, fields, and methods.
+     * {@code key=value} entries for all resolved Gboard bindings and resource IDs.
      */
     private static String getBindingConfig() {
         return "";
@@ -179,7 +170,6 @@ public final class KeyShortcutRuntime {
                 boolean isDigit = ch >= '0' && ch <= '9';
                 ShortcutSpec spec = resolveShortcut(pressText);
                 if (spec == null) {
-                    // Do not permanently skip digit keys so newly configured snippets can bind.
                     if (!isDigit) {
                         SKIPPED_MARKERS.put(metadata, Boolean.TRUE);
                     }
@@ -253,7 +243,7 @@ public final class KeyShortcutRuntime {
     /**
      * Hooked before every return of Gboard's {@code PointerTracker} pointer-owner method.
      * Schedules Gboard's native long-press timer only when it is not already pending and the
-     * touched key contains one of our assigned shortcuts.
+     * touched key is one of our patched shortcut keys.
      */
     public static void maybeEnsureLongPressScheduled(Object pointerTracker, View softKeyView) {
         if (pointerTracker == null || softKeyView == null) {
@@ -323,7 +313,7 @@ public final class KeyShortcutRuntime {
     }
 
     private static Map<String, String> parseConfig(String config) {
-        Map<String, String> map = new HashMap<>(32);
+        Map<String, String> map = new HashMap<>(48);
         int start = 0;
         int length = config.length();
         while (start < length) {
@@ -340,14 +330,14 @@ public final class KeyShortcutRuntime {
 
     private static final class ShortcutSpec {
         final int actionCode;
-        final int iconResId;
+        final int iconKind;
         final String label;
         final int dispatchId;
         final int digit;
 
-        ShortcutSpec(int actionCode, int iconResId, String label, int dispatchId, int digit) {
+        ShortcutSpec(int actionCode, int iconKind, String label, int dispatchId, int digit) {
             this.actionCode = actionCode;
-            this.iconResId = iconResId;
+            this.iconKind = iconKind;
             this.label = label;
             this.dispatchId = dispatchId;
             this.digit = digit;
@@ -356,9 +346,14 @@ public final class KeyShortcutRuntime {
 
     private static final class ReflectionHandles {
         private final Field softKeyMetadataField;
+        private final Constructor<?> softKeyConstructor;
+        private final Field[] softKeyFields;
+        private final int softKeyActionsParamIndex;
+        private final Field softKeyActionDefsField;
+        private final Method immutableListCopyOf;
         private final Method exactActionLookupMethod;
+        private final Field actionTypeField;
         private final Field actionEntriesField;
-        private final Field actionPopupLayoutField;
         private final Field popupLabelsField;
         private final Field popupIconsField;
         private final Field entryKeycodeField;
@@ -372,14 +367,6 @@ public final class KeyShortcutRuntime {
         private final Field actionBuilderPopupLayoutField;
         private final Method copyActionMethod;
         private final Method buildActionMethod;
-        private static final int SOFT_KEY_PARAM_COUNT = 10;
-        private static final int SOFT_KEY_ACTIONS_PARAM_INDEX = 3;
-
-        private final Constructor<?> softKeyConstructor;
-        private final Field[] softKeyFields;
-        private final Field softKeyActionDefsField;
-        private final Method immutableListCopyOf;
-        private final Field actionTypeField;
         private final Field eventActionTypeField;
         private final Field eventEntriesField;
         private final Method scheduleLongPressMethod;
@@ -387,6 +374,8 @@ public final class KeyShortcutRuntime {
         private final Class<?> actionEntryClass;
         private final Object pressActionType;
         private final Object longPressActionType;
+        private final int popupLayoutAttrId;
+        private final int[] iconResIds;
 
         ReflectionHandles(ClassLoader loader, Map<String, String> cfg) throws Throwable {
             Class<?> softKeyViewClass = Class.forName(SOFT_KEY_VIEW_CLASS, false, loader);
@@ -399,12 +388,34 @@ public final class KeyShortcutRuntime {
             Class<?> actionBuilderClass = loadClass(loader, cfg, "actionBuilderClass");
             Class<?> eventClass = loadClass(loader, cfg, "eventClass");
             Class<?> pointerTrackerClass = loadClass(loader, cfg, "pointerTrackerClass");
+            Class<?> immutableListClass = loadClass(loader, cfg, "immutableListClass");
 
             softKeyMetadataField = field(softKeyViewClass, cfg, "softKeyMetadataField");
             exactActionLookupMethod = method(softKeyDefClass, cfg, "exactActionLookupMethod", actionTypeClass);
 
+            // Bind SoftKeyDef primary constructor and fields directly from patch-time metadata.
+            String[] paramTypeNames = requireConfig(cfg, "softKeyCtorParamTypes").split(",");
+            String[] paramFieldNames = requireConfig(cfg, "softKeyCtorParamFields").split(",");
+            if (paramTypeNames.length == 0 || paramTypeNames.length != paramFieldNames.length) {
+                throw new IllegalStateException("Malformed SoftKeyDef constructor metadata");
+            }
+            Class<?>[] paramTypes = new Class<?>[paramTypeNames.length];
+            softKeyFields = new Field[paramFieldNames.length];
+            for (int i = 0; i < paramTypeNames.length; i++) {
+                paramTypes[i] = resolveParamClass(loader, paramTypeNames[i]);
+                Field f = softKeyDefClass.getDeclaredField(paramFieldNames[i]);
+                f.setAccessible(true);
+                softKeyFields[i] = f;
+            }
+            softKeyConstructor = softKeyDefClass.getDeclaredConstructor(paramTypes);
+            softKeyConstructor.setAccessible(true);
+            softKeyActionsParamIndex = requireInt(cfg, "softKeyActionsParamIndex");
+            softKeyActionDefsField = softKeyFields[softKeyActionsParamIndex];
+            immutableListCopyOf = method(
+                    immutableListClass, cfg, "immutableListCopyOfMethod", Collection.class);
+
+            actionTypeField = field(actionDefClass, cfg, "actionTypeField");
             actionEntriesField = field(actionDefClass, cfg, "actionEntriesField");
-            actionPopupLayoutField = field(actionDefClass, cfg, "actionPopupLayoutField");
             popupLabelsField = field(actionDefClass, cfg, "popupLabelsField");
             popupIconsField = field(actionDefClass, cfg, "popupIconsField");
 
@@ -430,22 +441,22 @@ public final class KeyShortcutRuntime {
             copyActionMethod = method(actionBuilderClass, cfg, "copyActionMethod", actionDefClass);
             buildActionMethod = method(actionBuilderClass, cfg, "buildActionMethod");
 
-            softKeyConstructor = resolveSoftKeyConstructor(softKeyDefClass);
-            Class<?>[] softKeyParamTypes = softKeyConstructor.getParameterTypes();
-            Class<?> composeType = softKeyParamTypes[0];
-            Class<?> immutableListType = softKeyParamTypes[SOFT_KEY_ACTIONS_PARAM_INDEX];
-            immutableListCopyOf = resolveImmutableListCopyOf(immutableListType);
-            softKeyFields = resolveSoftKeyFields(
-                    softKeyDefClass, softKeyConstructor, composeType, immutableListCopyOf);
-            softKeyActionDefsField = softKeyFields[SOFT_KEY_ACTIONS_PARAM_INDEX];
-            actionTypeField = uniqueInstanceField(
-                    actionDefClass, "actionType", f -> f.getType() == actionTypeClass);
-
             eventActionTypeField = field(eventClass, cfg, "eventActionTypeField");
             eventEntriesField = field(eventClass, cfg, "eventEntriesField");
 
             scheduleLongPressMethod = method(pointerTrackerClass, cfg, "scheduleLongPressMethod");
             longPressFutureField = field(pointerTrackerClass, cfg, "longPressFutureField");
+
+            popupLayoutAttrId = requireInt(cfg, "popupLayoutAttrId");
+            iconResIds = new int[] {
+                    0,
+                    requireInt(cfg, "iconSelectAll"),
+                    requireInt(cfg, "iconCopy"),
+                    requireInt(cfg, "iconCut"),
+                    requireInt(cfg, "iconPaste"),
+                    requireInt(cfg, "iconUndo"),
+                    requireInt(cfg, "iconRedo"),
+            };
 
             pressActionType = enumValue(actionTypeClass, "PRESS");
             longPressActionType = enumValue(actionTypeClass, "LONG_PRESS");
@@ -490,16 +501,9 @@ public final class KeyShortcutRuntime {
             int[] existingIcons = extractPopupIcons(existingAction);
 
             if (existingAction != null) {
-                int existingLayoutId = actionPopupLayoutField.getInt(existingAction);
-                if (existingLayoutId != 0 && fallbackPopupLayoutResId == 0) {
-                    fallbackPopupLayoutResId = existingLayoutId;
-                }
                 copyActionMethod.invoke(actionBuilder, existingAction);
             } else {
                 int popupLayoutResId = resolveSingleIconPopupLayoutResId(context);
-                if (popupLayoutResId == 0) {
-                    popupLayoutResId = fallbackPopupLayoutResId;
-                }
                 if (popupLayoutResId == 0) {
                     return null;
                 }
@@ -507,6 +511,7 @@ public final class KeyShortcutRuntime {
                 actionBuilderPopupLayoutField.setInt(actionBuilder, popupLayoutResId);
             }
 
+            int iconResId = resolveIconResId(spec.iconKind);
             Object shortcutEntry = entryConstructor.newInstance(
                     spec.actionCode, null, null, Integer.MAX_VALUE);
             setActionEntriesMethod.invoke(
@@ -516,10 +521,10 @@ public final class KeyShortcutRuntime {
                     (Object) prependLabel(
                             existingLabels,
                             existingEntries.length,
-                            spec.iconResId == 0 ? spec.label : null));
+                            iconResId == 0 ? spec.label : null));
             actionBuilderIconsField.set(
                     actionBuilder,
-                    prependIcon(existingIcons, existingEntries.length, spec.iconResId));
+                    prependIcon(existingIcons, existingEntries.length, iconResId));
 
             Object patchedAction = buildActionMethod.invoke(actionBuilder);
             if (patchedAction == null) {
@@ -548,9 +553,9 @@ public final class KeyShortcutRuntime {
                 rebuiltActions.add(patchedAction);
             }
 
-            Object[] softKeyArgs = new Object[SOFT_KEY_PARAM_COUNT];
-            for (int i = 0; i < SOFT_KEY_PARAM_COUNT; i++) {
-                softKeyArgs[i] = i == SOFT_KEY_ACTIONS_PARAM_INDEX
+            Object[] softKeyArgs = new Object[softKeyFields.length];
+            for (int i = 0; i < softKeyFields.length; i++) {
+                softKeyArgs[i] = i == softKeyActionsParamIndex
                         ? immutableListCopyOf.invoke(null, rebuiltActions)
                         : softKeyFields[i].get(metadata);
             }
@@ -595,6 +600,24 @@ public final class KeyShortcutRuntime {
                 return 0;
             }
             return entryKeycodeField.getInt(entries[0]);
+        }
+
+        private int resolveIconResId(int iconKind) {
+            return iconKind > 0 && iconKind < iconResIds.length ? iconResIds[iconKind] : 0;
+        }
+
+        private int resolveSingleIconPopupLayoutResId(Context context) {
+            if (context == null || popupLayoutAttrId == 0) {
+                return 0;
+            }
+            TypedValue typedValue = new TypedValue();
+            boolean resolved = context.getTheme().resolveAttribute(
+                    popupLayoutAttrId, typedValue, true);
+            return resolved
+                    && typedValue.resourceId != 0
+                    && typedValue.resourceId != popupLayoutAttrId
+                    ? typedValue.resourceId
+                    : 0;
         }
 
         private Object[] extractEntries(Object action) throws IllegalAccessException {
@@ -669,27 +692,28 @@ public final class KeyShortcutRuntime {
             return result;
         }
 
-        private static int resolveSingleIconPopupLayoutResId(Context context) {
-            if (context == null) {
-                return 0;
+        private static Class<?> resolveParamClass(ClassLoader loader, String typeName)
+                throws ClassNotFoundException {
+            switch (typeName) {
+                case "boolean":
+                    return boolean.class;
+                case "byte":
+                    return byte.class;
+                case "char":
+                    return char.class;
+                case "short":
+                    return short.class;
+                case "int":
+                    return int.class;
+                case "long":
+                    return long.class;
+                case "float":
+                    return float.class;
+                case "double":
+                    return double.class;
+                default:
+                    return Class.forName(typeName, false, loader);
             }
-            TypedValue typedValue = new TypedValue();
-            boolean resolved = context.getTheme().resolveAttribute(
-                    SINGLE_ICON_POPUP_LAYOUT_ATTR_ID, typedValue, true);
-            if (!resolved
-                    || typedValue.resourceId == 0
-                    || typedValue.resourceId == SINGLE_ICON_POPUP_LAYOUT_ATTR_ID) {
-                return 0;
-            }
-            try {
-                if (!"layout".equals(
-                        context.getResources().getResourceTypeName(typedValue.resourceId))) {
-                    return 0;
-                }
-            } catch (Throwable ignored) {
-                return 0;
-            }
-            return typedValue.resourceId;
         }
 
         private static Class<?> loadClass(
@@ -714,166 +738,16 @@ public final class KeyShortcutRuntime {
             return m;
         }
 
+        private static int requireInt(Map<String, String> cfg, String key) {
+            return Integer.parseInt(requireConfig(cfg, key));
+        }
+
         private static String requireConfig(Map<String, String> cfg, String key) {
             String value = cfg.get(key);
             if (value == null || value.isEmpty()) {
                 throw new IllegalStateException("Missing KeyShortcut binding: " + key);
             }
             return value;
-        }
-
-        private interface FieldPredicate {
-            boolean matches(Field field) throws ReflectiveOperationException;
-        }
-
-        private static Constructor<?> resolveSoftKeyConstructor(Class<?> softKeyDefClass)
-                throws ReflectiveOperationException {
-            Constructor<?> found = null;
-            for (Constructor<?> candidate : softKeyDefClass.getDeclaredConstructors()) {
-                if (candidate.isSynthetic()) {
-                    continue;
-                }
-                Class<?>[] p = candidate.getParameterTypes();
-                if (p.length == SOFT_KEY_PARAM_COUNT
-                        && !p[0].isPrimitive() && !p[0].isArray() && p[0] != String.class
-                        && p[1] == int.class && p[2] == int.class
-                        && List.class.isAssignableFrom(p[3])
-                        && p[4] == p[3]
-                        && p[5] == int[].class
-                        && p[6] == p[3]
-                        && p[7] == int[].class
-                        && p[8] == String.class
-                        && p[9] == String.class) {
-                    if (found != null) {
-                        throw new NoSuchMethodException("Ambiguous SoftKeyDef primary constructor");
-                    }
-                    found = candidate;
-                }
-            }
-            if (found == null) {
-                throw new NoSuchMethodException("SoftKeyDef primary constructor missing");
-            }
-            found.setAccessible(true);
-            return found;
-        }
-
-        private static Method resolveImmutableListCopyOf(Class<?> listClass)
-                throws ReflectiveOperationException {
-            Method found = null;
-            for (Method method : listClass.getDeclaredMethods()) {
-                if (!Modifier.isStatic(method.getModifiers())
-                        || !Modifier.isPublic(method.getModifiers())
-                        || method.getReturnType() != listClass) {
-                    continue;
-                }
-                Class<?>[] p = method.getParameterTypes();
-                if (p.length == 1 && p[0] == Collection.class) {
-                    if (found != null) {
-                        throw new NoSuchMethodException("Ambiguous ImmutableList.copyOf(Collection)");
-                    }
-                    found = method;
-                }
-            }
-            if (found == null) {
-                throw new NoSuchMethodException(
-                        "ImmutableList.copyOf(Collection) missing in " + listClass.getName());
-            }
-            found.setAccessible(true);
-            return found;
-        }
-
-        private static Field[] resolveSoftKeyFields(
-                Class<?> softKeyDefClass,
-                Constructor<?> constructor,
-                Class<?> composeType,
-                Method copyOf)
-                throws ReflectiveOperationException {
-            Object composeProbe = null;
-            for (Field field : softKeyDefClass.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) && field.getType() == composeType) {
-                    field.setAccessible(true);
-                    Object value = field.get(null);
-                    if (value != null) {
-                        composeProbe = value;
-                        break;
-                    }
-                }
-            }
-            if (composeProbe == null) {
-                throw new IllegalStateException("SoftKeyDef compose static constant missing");
-            }
-
-            Object probeActions = copyOf.invoke(null, Collections.singletonList(new Object()));
-            Object probeLabels = copyOf.invoke(null, Collections.singletonList(new Object()));
-            int[] probeLabelLocs = new int[] {0x3311};
-            Object probeIcons = copyOf.invoke(null, Collections.singletonList(new Object()));
-            int[] probeIconLocs = new int[] {0x4422};
-            String probeContentDesc = new String("probe_content_desc");
-            String probeAdditionalDesc = new String("probe_additional_desc");
-            int probeKeyId = 0x1101;
-            int probeLayoutId = 0x2202;
-
-            Object probe = constructor.newInstance(
-                    composeProbe, probeKeyId, probeLayoutId,
-                    probeActions, probeLabels, probeLabelLocs,
-                    probeIcons, probeIconLocs, probeContentDesc, probeAdditionalDesc);
-
-            final Object finalComposeProbe = composeProbe;
-            Field[] mapped = new Field[SOFT_KEY_PARAM_COUNT];
-            mapped[0] = uniqueInstanceField(softKeyDefClass, "compose",
-                    f -> f.getType() == composeType && f.get(probe) == finalComposeProbe);
-            mapped[1] = uniqueInstanceField(softKeyDefClass, "keyId",
-                    f -> f.getType() == int.class && f.getInt(probe) == probeKeyId);
-            mapped[2] = uniqueInstanceField(softKeyDefClass, "layoutId",
-                    f -> f.getType() == int.class && f.getInt(probe) == probeLayoutId);
-            mapped[3] = uniqueInstanceField(softKeyDefClass, "actionDefs",
-                    f -> f.get(probe) == probeActions);
-            mapped[4] = uniqueInstanceField(softKeyDefClass, "labels",
-                    f -> f.get(probe) == probeLabels);
-            mapped[5] = uniqueInstanceField(softKeyDefClass, "labelLocations",
-                    f -> f.get(probe) == probeLabelLocs);
-            mapped[6] = uniqueInstanceField(softKeyDefClass, "icons",
-                    f -> f.get(probe) == probeIcons);
-            mapped[7] = uniqueInstanceField(softKeyDefClass, "iconLocations",
-                    f -> f.get(probe) == probeIconLocs);
-            mapped[8] = uniqueInstanceField(softKeyDefClass, "contentDescription",
-                    f -> f.get(probe) == probeContentDesc);
-            mapped[9] = uniqueInstanceField(softKeyDefClass, "additionalDescription",
-                    f -> f.get(probe) == probeAdditionalDesc);
-
-            Set<Field> distinct = new HashSet<>();
-            for (Field field : mapped) {
-                if (field == null || !distinct.add(field)) {
-                    throw new NoSuchFieldException("Duplicate or missing mapped SoftKeyDef field");
-                }
-            }
-            return mapped;
-        }
-
-        private static Field uniqueInstanceField(
-                Class<?> owner, String role, FieldPredicate predicate)
-                throws ReflectiveOperationException {
-            Field found = null;
-            for (Field field : owner.getDeclaredFields()) {
-                int mods = field.getModifiers();
-                if (Modifier.isStatic(mods) || Modifier.isTransient(mods)) {
-                    continue;
-                }
-                field.setAccessible(true);
-                if (!predicate.matches(field)) {
-                    continue;
-                }
-                if (found != null) {
-                    throw new NoSuchFieldException(
-                            "Ambiguous " + role + " field in " + owner.getName());
-                }
-                found = field;
-            }
-            if (found == null) {
-                throw new NoSuchFieldException(
-                        "Missing " + role + " field in " + owner.getName());
-            }
-            return found;
         }
 
         @SuppressWarnings({"rawtypes", "unchecked"})
