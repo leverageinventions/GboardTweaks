@@ -1,20 +1,20 @@
 # Gboard Tweaks
 
-Standalone [Morphe](https://github.com/MorpheApp/morphe-patcher) patch bundle for **Gboard** (`com.google.android.inputmethod.latin`), designed to work standalone or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) without forking the upstream repository.
+Standalone [Morphe](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMorpheApp%2Fmorphe-patcher) patch bundle for **Gboard** (`com.google.android.inputmethod.latin`), designed to work completely standalone on stock Gboard or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) without forking the upstream repository.
 
-Inspired by classic jailbreak keyboard tweaks, **Gboard Tweaks** adds **SwipeSelection** (continuous cursor and selection gestures), **KeyShortcut** (A–Z editing actions + 0–9 private snippets), and **Favemoji** (pinned favorite emojis), with an auto-included native **Tweaks** settings screen inside Gboard Settings.
+Inspired by classic jailbreak keyboard tweaks, **Gboard Tweaks** adds **SwipeSelection** (continuous cursor and selection gestures), **KeyShortcut** (standalone A–Z editing + 0–9 private snippets), and **Favemoji** (pinned favorite emojis), with an auto-included native **Tweaks** settings screen inside Gboard Settings.
 
 ## Installation (Morphe Manager)
 
-1. *(Optional)* Add **GboardWu** (`jasonwu1994/Gboard-patches`) as a patch source **only if** you plan to enable **KeyShortcut** (which requires GboardWu's **Long-Press Editing Shortcuts** patch). **SwipeSelection** and **Favemoji** work completely standalone on stock Gboard.
-2. Add this repository's bundle URL as a patch source in Morphe Manager:
+1. Add this repository's bundle URL as a patch source in Morphe Manager:
 
-```text
+```
 https://raw.githubusercontent.com/leverageinventions/GboardTweaks/main/patches-bundle.json
 ```
 
-3. Select **Gboard** (`18.5.4+`), enable the patches you want from **Gboard Tweaks** (plus **Long-Press Editing Shortcuts** from GboardWu only if you enable **KeyShortcut**).
-4. Patch and install Gboard as usual.
+2. Select **Gboard** (`18.5.4` or `18.8.3`) and enable the patches you want from **Gboard Tweaks**. All three patches work completely standalone (if you also use **GboardWu**, leave GboardWu's **Long-Press Editing Shortcuts** disabled when using **KeyShortcut**).
+
+3. Patch and install Gboard as usual.
 
 ## Included Patches
 
@@ -26,7 +26,7 @@ Modeled on the classic iOS keyboard tweak **SwipeSelection**, this patch hooks `
 
 ### 2. KeyShortcut
 
-Named in homage to the classic iOS keyboard tweak, **KeyShortcut** extends GboardWu's **Long-Press Editing Shortcuts** across all **26 Latin letter keys (A–Z)** and adds dynamic **0–9 number key snippets (`★₀`–`★₉`)** on the `?123` keyboard, plus optional **Hide Undo/Redo suggestions**, configured via **Gboard Settings → Tweaks**.
+Named in homage to the classic iOS keyboard tweak, **KeyShortcut** provides a standalone long-press editing suite across all **26 Latin letter keys (A–Z)** (including customizable Gemini AI actions), dynamic **0–9 number key snippets (`★₀`–`★₉`)** on the `?123` keyboard, and optional **Hide Undo/Redo suggestions**, configured via **Gboard Settings → Tweaks**.
 
 ### 3. Favemoji
 
@@ -34,7 +34,7 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 
 ## Repository Structure
 
-```text
+```
 .
 ├── .github/workflows/build-and-release.yml
 ├── extensions/extension/
@@ -45,7 +45,9 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 │           ├── CustomSettingsActivity.java
 │           ├── CustomSettingsHelper.java
 │           ├── FavemojiHelper.java
+│           ├── GeminiHelper.java
 │           ├── KeyShortcutHelper.java
+│           ├── KeyShortcutRuntime.java
 │           └── SwipeSelectionHelper.java
 ├── gradle/libs.versions.toml
 ├── patches/
@@ -67,12 +69,17 @@ This project builds with **JDK 21**, **Gradle 9.3.1**, and the `app.morphe.patch
 Every push to `main` triggers `.github/workflows/build-and-release.yml`, which automatically:
 
 1. Bumps the patch version in `gradle.properties`.
+
 2. Compiles the Morphe extension (`.mpe`) and patch bundle (`.mpp`).
+
 3. Generates commit-based release notes and publishes a GitHub Release.
+
 4. Updates `patches-bundle.json` on `main` so Morphe Manager picks up the new version automatically.
 
 ## Credits
 
-- Built to run standalone or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) by `jasonwu1994`.
-- Powered by [Morphe Patcher](https://github.com/MorpheApp/morphe-patcher).
-- Inspired by classic iOS keyboard tweaks **SwipeSelection** and **KeyShortcut**.
+* Built to run standalone or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) by `jasonwu1994`.
+
+* Powered by [Morphe Patcher](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMorpheApp%2Fmorphe-patcher).
+
+* Inspired by classic iOS keyboard tweaks **SwipeSelection** and **KeyShortcut**.
