@@ -62,6 +62,7 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 │       ├── FavemojiPatch.kt
 │       ├── KeyShortcutPatch.kt
 │       └── SwipeSelectionPatch.kt
+├── .gitignore
 ├── LICENSE
 ├── README.md
 ├── gradle.properties
