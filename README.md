@@ -75,7 +75,7 @@ This project builds with **JDK 21**, **Gradle 9.3.1**, and the `app.morphe.patch
 
 Running `.github/workflows/release.yml` manually via GitHub Actions (`workflow_dispatch`) automatically:
 
-1. Bumps the patch version in `gradle.properties` (none/patch/minor/major).
+1. Bumps the version in `gradle.properties` (none/patch/minor/major).
 
 2. Compiles the Morphe extension (`.mpe`) and patch bundle (`.mpp`).
 
