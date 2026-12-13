@@ -22,9 +22,9 @@ import org.w3c.dom.Element
 private const val GBOARD_PACKAGE = "com.google.android.inputmethod.latin"
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 private const val CUSTOM_SETTINGS_HELPER =
-    "Lcom/custom/gboard/extension/CustomSettingsHelper;"
+    "Lcom/leverageinventions/gboardtweaks/extension/CustomSettingsHelper;"
 private const val CUSTOM_SETTINGS_ACTIVITY_FQCN =
-    "com.custom.gboard.extension.CustomSettingsActivity"
+    "com.leverageinventions.gboardtweaks.extension.CustomSettingsActivity"
 
 private const val JASON_EXTENSION_PACKAGE_PREFIX =
     "Ldev/jason/gboardpatches/extension/"
@@ -41,7 +41,7 @@ private const val PREFERENCE_CATEGORY_TAG =
 private const val PATCHES_ENTRY_KEY = "gboard_patches_entry"
 private const val CUSTOM_ENTRY_KEY = "gboard_custom_settings_entry"
 private const val CUSTOM_ENTRY_TITLE = "Tweaks"
-private const val CUSTOM_OPEN_ACTION = "com.custom.gboard.OPEN_CUSTOMIZATION"
+private const val CUSTOM_OPEN_ACTION = "com.leverageinventions.gboardtweaks.OPEN_CUSTOMIZATION"
 
 private val GBOARD_SETTINGS_XML_PATHS = listOf(
     "res/xml/settings.xml",
@@ -212,7 +212,7 @@ private fun collectElements(root: Element): List<Element> {
     return result
 }
 
-private const val CUSTOM_EXTENSION_PACKAGE_PREFIX = "Lcom/custom/gboard/"
+private const val CUSTOM_EXTENSION_PACKAGE_PREFIX = "Lcom/leverageinventions/gboardtweaks/"
 private const val ORIGINAL_FLAG_GETTER_NAME = "morpheOriginalFlagGet"
 
 private val KNOWN_FLAG_ANCHORS = setOf(
