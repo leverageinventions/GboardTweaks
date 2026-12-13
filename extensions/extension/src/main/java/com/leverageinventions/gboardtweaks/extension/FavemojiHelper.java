@@ -1,4 +1,4 @@
-package com.custom.gboard.extension;
+package com.leverageinventions.gboardtweaks.extension;
 
 import android.content.ContentValues;
 import android.content.Context;
