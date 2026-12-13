@@ -37,9 +37,9 @@ private const val IMS_BASE_DESC =
     "Landroid/inputmethodservice/InputMethodService;"
 
 private const val RUNTIME_CLASS_DESC =
-    "Lcom/custom/gboard/extension/KeyShortcutRuntime;"
+    "Lcom/leverageinventions/gboardtweaks/extension/KeyShortcutRuntime;"
 private const val CUSTOM_SETTINGS_HELPER_DESC =
-    "Lcom/custom/gboard/extension/CustomSettingsHelper;"
+    "Lcom/leverageinventions/gboardtweaks/extension/CustomSettingsHelper;"
 
 /**
  * Version-specific Gboard resource IDs (1 popup layout attribute + 6 core editing drawable icons).
