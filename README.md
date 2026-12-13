@@ -10,6 +10,8 @@ Inspired by classic jailbreak keyboard tweaks, **Gboard Tweaks** adds **SwipeSel
 
 ```
 https://raw.githubusercontent.com/leverageinventions/GboardTweaks/main/patches-bundle.json
+
+
 ```
 
 2. Select **Gboard** (`18.5.4` or `18.8.3`) and enable the patches you want from **Gboard Tweaks**. All three patches work completely standalone (if you also use **GboardWu**, leave GboardWu's **Long-Press Editing Shortcuts** disabled when using **KeyShortcut**).
@@ -41,7 +43,7 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 │   ├── build.gradle.kts
 │   └── src/main/
 │       ├── AndroidManifest.xml
-│       └── java/com/custom/gboard/extension/
+│       └── java/com/leverageinventions/gboardtweaks/extension/
 │           ├── CustomSettingsActivity.java
 │           ├── CustomSettingsHelper.java
 │           ├── FavemojiHelper.java
@@ -52,7 +54,7 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 ├── gradle/libs.versions.toml
 ├── patches/
 │   ├── build.gradle.kts
-│   └── src/main/kotlin/com/custom/gboard/
+│   └── src/main/kotlin/com/leverageinventions/gboardtweaks/
 │       ├── CustomSettingsPatch.kt
 │       ├── FavemojiPatch.kt
 │       ├── KeyShortcutPatch.kt
@@ -60,6 +62,8 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 ├── gradle.properties
 ├── patches-bundle.json
 └── settings.gradle.kts
+
+
 ```
 
 ## Building & Automated Releases
