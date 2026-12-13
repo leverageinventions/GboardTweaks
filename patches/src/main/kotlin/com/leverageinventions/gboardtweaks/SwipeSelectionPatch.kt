@@ -11,7 +11,7 @@ private const val GBOARD_PACKAGE = "com.google.android.inputmethod.latin"
 private const val SOFT_KEYBOARD_VIEW =
     "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardView;"
 private const val SWIPE_HELPER =
-    "Lcom/custom/gboard/extension/SwipeSelectionHelper;"
+    "Lcom/leverageinventions/gboardtweaks/extension/SwipeSelectionHelper;"
 
 private object StartInputViewFingerprint : Fingerprint(
     name = "onStartInputView",
