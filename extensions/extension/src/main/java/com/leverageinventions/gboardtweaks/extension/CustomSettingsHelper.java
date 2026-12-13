@@ -63,7 +63,7 @@ public final class CustomSettingsHelper {
      **************************************************************************/
 
     public static final String ACTION_OPEN_CUSTOMIZATION =
-            "com.custom.gboard.OPEN_CUSTOMIZATION";
+            "com.leverageinventions.gboardtweaks.OPEN_CUSTOMIZATION";
 
     private static final String[][] LETTER_SHORTCUT_DEFAULTS = {
         {"Select All", "A"},
