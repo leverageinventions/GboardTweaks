@@ -62,6 +62,8 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 │       ├── FavemojiPatch.kt
 │       ├── KeyShortcutPatch.kt
 │       └── SwipeSelectionPatch.kt
+├── LICENSE
+├── README.md
 ├── gradle.properties
 ├── patches-bundle.json
 └── settings.gradle.kts
@@ -73,7 +75,7 @@ This project builds with **JDK 21**, **Gradle 9.3.1**, and the `app.morphe.patch
 
 Running `.github/workflows/release.yml` manually via GitHub Actions (`workflow_dispatch`) automatically:
 
-1. Bumps the patch version in `gradle.properties`.
+1. Bumps the patch version in `gradle.properties` (none/patch/minor/major).
 
 2. Compiles the Morphe extension (`.mpe`) and patch bundle (`.mpp`).
 
