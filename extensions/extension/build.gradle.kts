@@ -3,5 +3,5 @@ extension {
 }
 
 android {
-    namespace = "com.custom.gboard.extension"
+    namespace = "com.leverageinventions.gboardtweaks.extension"
 }
