@@ -906,7 +906,7 @@ val keyShortcutPatch = patch(
         ),
     )
     dependsOn(customSettingsPatch)
-    extendWith("extensions/gboard-custom-actions.mpe")
+    extendWith("extensions/gboard-tweaks.mpe")
 
     finalize {
         val allClasses = LinkedHashMap<String, ClassDef>(32768)
