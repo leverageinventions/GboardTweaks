@@ -501,7 +501,7 @@ internal val customSettingsPatch = patch(
     description = "Adds a standalone native Tweaks settings page in Gboard Settings for custom patches.",
 ) {
     compatibleWith(Compatibility(name = "Gboard", packageName = GBOARD_PACKAGE))
-    extendWith("extensions/gboard-custom-actions.mpe")
+    extendWith("extensions/gboard-tweaks.mpe")
 
     execute {
         // Ensure CustomSettingsHelper initializes as soon as Gboard starts an input view.
