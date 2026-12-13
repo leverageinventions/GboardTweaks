@@ -9,9 +9,9 @@ import com.android.tools.smali.dexlib2.Opcode
 
 private const val GBOARD_PACKAGE = "com.google.android.inputmethod.latin"
 private const val APP_BAR_LAYOUT = "Lcom/google/android/material/appbar/AppBarLayout;"
-private const val FAVEMOJI_HELPER_CLASS = "Lcom/custom/gboard/extension/FavemojiHelper;"
+private const val FAVEMOJI_HELPER_CLASS = "Lcom/leverageinventions/gboardtweaks/extension/FavemojiHelper;"
 private const val CUSTOM_SETTINGS_HELPER_CLASS =
-    "Lcom/custom/gboard/extension/CustomSettingsHelper;"
+    "Lcom/leverageinventions/gboardtweaks/extension/CustomSettingsHelper;"
 
 private val favemojiStartInputViewFingerprint = Fingerprint(
     name = "onStartInputView",
