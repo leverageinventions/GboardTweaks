@@ -1,10 +1,15 @@
-name: Release Morphe Patches
+name: Build GboardTweaks Patches
 
 on:
   workflow_dispatch:
     inputs:
+      publish_release:
+        description: 'Publish GitHub Release and update patches-bundle.json (leave unchecked for test-only .mpp artifact)'
+        required: true
+        default: false
+        type: boolean
       bump:
-        description: 'Version bump type (use "none" to release exact version from gradle.properties)'
+        description: 'Version bump type when publishing (use "none" to release exact version from gradle.properties)'
         required: true
         default: 'patch'
         type: choice
@@ -14,12 +19,12 @@ on:
           - minor
           - major
       release_title:
-        description: 'Optional release title (leave empty to use the version tag, e.g. v1.0.0)'
+        description: 'Optional release title when publishing (leave empty to use the version tag, e.g. v1.1.0)'
         required: false
         default: ''
         type: string
       release_notes:
-        description: 'Optional release notes (use \n for new lines; leave empty to auto-generate from commits)'
+        description: 'Optional release notes when publishing (use \n for new lines; leave empty to auto-generate from commits)'
         required: false
         default: ''
         type: string
@@ -37,33 +42,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Resolve release version
+      - name: Resolve version
         id: version
         env:
+          PUBLISH_RELEASE: ${{ inputs.publish_release }}
           BUMP_TYPE: ${{ inputs.bump }}
           CUSTOM_TITLE: ${{ inputs.release_title }}
         run: |
           CURRENT_VERSION=$(grep -E '^version=' gradle.properties | cut -d'=' -f2 | tr -d '\r[:space:]')
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
-          case "$BUMP_TYPE" in
-            none)
-              NEXT_VERSION="${MAJOR}.${MINOR}.${PATCH}"
-              ;;
-            patch)
-              NEXT_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
-              ;;
-            minor)
-              NEXT_VERSION="${MAJOR}.$((MINOR + 1)).0"
-              ;;
-            major)
-              NEXT_VERSION="$((MAJOR + 1)).0.0"
-              ;;
-            *)
-              echo "Unsupported bump type: $BUMP_TYPE" >&2
-              exit 1
-              ;;
-          esac
-          sed -i "s/^version=.*/version=${NEXT_VERSION}/" gradle.properties
+          if [ "$PUBLISH_RELEASE" = "true" ]; then
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
+            case "$BUMP_TYPE" in
+              none)
+                NEXT_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+                ;;
+              patch)
+                NEXT_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+                ;;
+              minor)
+                NEXT_VERSION="${MAJOR}.$((MINOR + 1)).0"
+                ;;
+              major)
+                NEXT_VERSION="$((MAJOR + 1)).0.0"
+                ;;
+              *)
+                echo "Unsupported bump type: $BUMP_TYPE" >&2
+                exit 1
+                ;;
+            esac
+            sed -i "s/^version=.*/version=${NEXT_VERSION}/" gradle.properties
+          else
+            NEXT_VERSION="$CURRENT_VERSION"
+          fi
           TAG="v${NEXT_VERSION}"
           if [ -n "$CUSTOM_TITLE" ]; then
             TITLE="$CUSTOM_TITLE"
@@ -99,7 +109,16 @@ jobs:
           echo "mpp_file=${MPP_FILE}" >> "$GITHUB_OUTPUT"
           echo "mpp_name=${MPP_NAME}" >> "$GITHUB_OUTPUT"
 
+      - name: Upload test .mpp artifact
+        if: ${{ !inputs.publish_release }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: patches-test-${{ steps.version.outputs.version }}
+          path: ${{ steps.meta.outputs.mpp_file }}
+          retention-days: 7
+
       - name: Prepare release notes
+        if: ${{ inputs.publish_release }}
         env:
           CUSTOM_NOTES: ${{ inputs.release_notes }}
         run: |
@@ -123,6 +142,7 @@ jobs:
           } > release-notes.md
 
       - name: Publish GitHub Release
+        if: ${{ inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -131,6 +151,7 @@ jobs:
           files: ${{ steps.meta.outputs.mpp_file }}
 
       - name: Update patches-bundle.json
+        if: ${{ inputs.publish_release }}
         run: |
           CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%S")
           DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/${{ steps.meta.outputs.mpp_name }}"
@@ -143,6 +164,7 @@ jobs:
             > patches-bundle.json
 
       - name: Commit version bump and patches-bundle.json
+        if: ${{ inputs.publish_release }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
