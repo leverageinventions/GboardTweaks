@@ -1,13 +1,13 @@
-name: Build and Release Morphe Patch
+name: Build and Release Morphe Patches
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'patches-bundle.json'
-      - 'README.md'
+  # push:
+  #   branches:
+  #     - main
+  #   paths-ignore:
+  #     - 'patches-bundle.json'
+  #     - 'README.md'
 
 permissions:
   contents: write
