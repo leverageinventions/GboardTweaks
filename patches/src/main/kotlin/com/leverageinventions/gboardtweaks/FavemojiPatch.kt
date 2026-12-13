@@ -26,7 +26,7 @@ val favemojiPatch = patch(
 ) {
     compatibleWith(Compatibility(name = "Gboard", packageName = GBOARD_PACKAGE))
     dependsOn(customSettingsPatch)
-    extendWith("extensions/gboard-custom-actions.mpe")
+    extendWith("extensions/gboard-tweaks.mpe")
 
     execute {
         // 1. Sync favorites on Gboard startup and re-collapse Emoji Kitchen when reopening input.
