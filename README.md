@@ -41,7 +41,7 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 
 ```
 .
-├── .github/workflows/build-and-release.yml
+├── .github/workflows/release.yml
 ├── extensions/extension/
 │   ├── build.gradle.kts
 │   └── src/main/
@@ -71,7 +71,7 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 
 This project builds with **JDK 21**, **Gradle 9.3.1**, and the `app.morphe.patches` Gradle plugin (`2.1.2` / `morphe-patcher` `2.6.0`).
 
-Running `.github/workflows/build-and-release.yml` manually via GitHub Actions (`workflow_dispatch`) automatically:
+Running `.github/workflows/release.yml` manually via GitHub Actions (`workflow_dispatch`) automatically:
 
 1. Bumps the patch version in `gradle.properties`.
 
