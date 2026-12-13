@@ -2,7 +2,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/leverageinventions/GboardTweaks?style=flat-square)](https://github.com/leverageinventions/GboardTweaks/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](https://github.com/leverageinventions/GboardTweaks/blob/main/LICENSE)
-[![Gboard](https://img.shields.io/badge/Gboard-18.5.4%2B-4788F4?style=flat-square)](https://github.com/leverageinventions/GboardTweaks)
+[![Gboard](https://img.shields.io/badge/Gboard-18.5.4%20|%2018.8.3-4788F4?style=flat-square)](https://github.com/leverageinventions/GboardTweaks)
 [![Add to Morphe](https://img.shields.io/badge/Morphe-2.9.0%2B-00AFAE?style=flat-square)](https://morphe.software/add-source?github=leverageinventions/GboardTweaks)
 
 Standalone [Morphe](https://github.com/MorpheApp/morphe-patcher) patch bundle for **Gboard** (`com.google.android.inputmethod.latin`), designed to work completely standalone on stock Gboard or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) without forking the upstream repository.
