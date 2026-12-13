@@ -25,7 +25,7 @@ val swipeSelectionPatch = patch(
     description = "Swipe horizontally across the keyboard (including the Emoji panel) to move the cursor linearly, tap emoji category headers or empty grid areas for Space, and drag from Shift/Delete for granular selection.",
 ) {
     compatibleWith(Compatibility(name = "Gboard", packageName = GBOARD_PACKAGE))
-    extendWith("extensions/gboard-custom-actions.mpe")
+    extendWith("extensions/gboard-tweaks.mpe")
 
     execute {
         // 1. Capture active InputMethodService and reset state when the keyboard hides.
