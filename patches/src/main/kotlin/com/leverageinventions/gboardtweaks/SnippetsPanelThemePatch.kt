@@ -1,4 +1,4 @@
-package com.custom.gboard
+package com.leverageinventions.gboardtweaks
 
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.mutableClassDefBy
