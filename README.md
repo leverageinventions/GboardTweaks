@@ -1,17 +1,20 @@
 # Gboard Tweaks
 
-Standalone [Morphe](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMorpheApp%2Fmorphe-patcher) patch bundle for **Gboard** (`com.google.android.inputmethod.latin`), designed to work completely standalone on stock Gboard or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) without forking the upstream repository.
+[![Latest Release](https://img.shields.io/github/v/release/leverageinventions/GboardTweaks?style=flat-square)](https://github.com/leverageinventions/GboardTweaks/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](https://github.com/leverageinventions/GboardTweaks/blob/main/LICENSE)
+[![Gboard](https://img.shields.io/badge/Gboard-18.5.4%2B-4788F4?style=flat-square)](https://github.com/leverageinventions/GboardTweaks)
+[![Add to Morphe](https://img.shields.io/badge/Morphe-2.9.0%2B-00AFAE?style=flat-square)](https://morphe.software/add-source?github=leverageinventions/GboardTweaks)
+
+Standalone [Morphe](https://github.com/MorpheApp/morphe-patcher) patch bundle for **Gboard** (`com.google.android.inputmethod.latin`), designed to work completely standalone on stock Gboard or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) without forking the upstream repository.
 
 Inspired by classic jailbreak keyboard tweaks, **Gboard Tweaks** adds **SwipeSelection** (continuous cursor and selection gestures), **KeyShortcut** (standalone A–Z editing + 0–9 private snippets), and **Favemoji** (pinned favorite emojis), with an auto-included native **Tweaks** settings screen inside Gboard Settings.
 
 ## Installation (Morphe Manager)
 
-1. Add this repository's bundle URL as a patch source in Morphe Manager:
+1. Tap **[Add to Morphe](https://morphe.software/add-source?github=leverageinventions/GboardTweaks)** on your Android device, or manually add this repository's bundle URL as a patch source in Morphe Manager:
 
 ```
 https://raw.githubusercontent.com/leverageinventions/GboardTweaks/main/patches-bundle.json
-
-
 ```
 
 2. Select **Gboard** (`18.5.4` or `18.8.3`) and enable the patches you want from **Gboard Tweaks**. All three patches work completely standalone (if you also use **GboardWu**, leave GboardWu's **Long-Press Editing Shortcuts** disabled when using **KeyShortcut**).
@@ -62,21 +65,19 @@ Pins your favorite emojis in Gboard's Recent Emojis tab in exact order, renames 
 ├── gradle.properties
 ├── patches-bundle.json
 └── settings.gradle.kts
-
-
 ```
 
 ## Building & Automated Releases
 
 This project builds with **JDK 21**, **Gradle 9.3.1**, and the `app.morphe.patches` Gradle plugin (`2.1.2` / `morphe-patcher` `2.6.0`).
 
-Every push to `main` triggers `.github/workflows/build-and-release.yml`, which automatically:
+Running `.github/workflows/build-and-release.yml` manually via GitHub Actions (`workflow_dispatch`) automatically:
 
 1. Bumps the patch version in `gradle.properties`.
 
 2. Compiles the Morphe extension (`.mpe`) and patch bundle (`.mpp`).
 
-3. Generates commit-based release notes and publishes a GitHub Release.
+3. Generates release notes and publishes a GitHub Release.
 
 4. Updates `patches-bundle.json` on `main` so Morphe Manager picks up the new version automatically.
 
@@ -84,6 +85,6 @@ Every push to `main` triggers `.github/workflows/build-and-release.yml`, which a
 
 * Built to run standalone or alongside [GboardWu](https://github.com/jasonwu1994/Gboard-patches) by `jasonwu1994`.
 
-* Powered by [Morphe Patcher](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FMorpheApp%2Fmorphe-patcher).
+* Powered by [Morphe Patcher](https://github.com/MorpheApp/morphe-patcher).
 
 * Inspired by classic iOS keyboard tweaks **SwipeSelection** and **KeyShortcut**.
