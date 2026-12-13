@@ -1,4 +1,4 @@
-package com.custom.gboard
+package com.leverageinventions.gboardtweaks
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
