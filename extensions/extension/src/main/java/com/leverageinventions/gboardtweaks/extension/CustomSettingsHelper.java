@@ -1,4 +1,4 @@
-package com.custom.gboard.extension;
+package com.leverageinventions.gboardtweaks.extension;
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
